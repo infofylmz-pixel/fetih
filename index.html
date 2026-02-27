@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CNC Teklif Hesaplayıcı</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #1f6feb;
+      --danger: #d92d20;
+      --ok: #067647;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 1200px; margin: 24px auto; padding: 0 16px; }
+    h1 { margin: 0 0 16px; font-size: 1.7rem; }
+    h2 { font-size: 1.1rem; margin: 0 0 12px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.04);
+    }
+    .span-4 { grid-column: span 4; }
+    .span-6 { grid-column: span 6; }
+    .span-8 { grid-column: span 8; }
+    .span-12 { grid-column: span 12; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: 6px; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: .95rem;
+      background: #fff;
+    }
+    .field textarea { min-height: 70px; resize: vertical; }
+    .muted { color: var(--muted); font-size: .8rem; }
+    .inline-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .inline-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .inline-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.danger { border-color: #fecaca; color: #991b1b; background: #fff1f2; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .error {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      display: none;
+      white-space: pre-line;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      color: #9a3412;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: .78rem;
+      margin-right: 6px;
+    }
+    .op-row {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fcfcfd;
+    }
+    .op-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .op-preview { font-size: .86rem; color: #334155; margin-top: 8px; }
+    .ai-box {
+      border: 1px dashed #93c5fd;
+      background: #eff6ff;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .ai-title { margin: 0 0 8px; font-size: .95rem; font-weight: 700; color: #1e3a8a; }
+    .ai-list { margin: 0; padding-left: 18px; color: #1e40af; font-size: .88rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; font-size: .9rem; }
+    th { color: #475569; }
+    .num { text-align: right; }
+    .totals { margin-top: 10px; padding-top: 8px; border-top: 2px solid var(--border); }
+    .totals p { margin: 6px 0; display: flex; justify-content: space-between; font-weight: 600; }
+
+    @media (max-width: 1000px) {
+      .span-4, .span-6, .span-8, .span-12 { grid-column: span 12; }
+      .inline-4, .inline-3, .inline-2 { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .container { max-width: none; margin: 0; padding: 10mm; }
+      .no-print { display: none !important; }
+      .card { box-shadow: none; border-color: #d1d5db; page-break-inside: avoid; }
+      h1 { font-size: 18pt; }
+      h2 { font-size: 12pt; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>CNC Operasyon Bazlı Teklif Hesaplayıcı</h1>
+
+    <div id="errorBox" class="error"></div>
+
+    <div class="grid">
+      <section class="card span-8">
+        <h2>Parça ve Tezgâh Bilgileri</h2>
+        <div class="inline-4">
+          <div class="field">
+            <label>Parça Boy (mm)</label>
+            <input type="number" id="partL" min="0" step="0.01" value="100" />
+          </div>
+          <div class="field">
+            <label>Parça En (mm)</label>
+            <input type="number" id="partW" min="0" step="0.01" value="70" />
+          </div>
+          <div class="field">
+            <label>Parça Yükseklik (mm)</label>
+            <input type="number" id="partH" min="0" step="0.01" value="30" />
+          </div>
+          <div class="field">
+            <label>Adet</label>
+            <input type="number" id="qty" min="1" step="1" value="10" />
+          </div>
+        </div>
+
+        <div class="inline-4">
+          <div class="field">
+            <label>Stok Boy (mm)</label>
+            <input type="number" id="stockL" min="0" step="0.01" value="105" />
+          </div>
+          <div class="field">
+            <label>Stok En (mm)</label>
+            <input type="number" id="stockW" min="0" step="0.01" value="75" />
+          </div>
+          <div class="field">
+            <label>Stok Yükseklik (mm)</label>
+            <input type="number" id="stockH" min="0" step="0.01" value="35" />
+          </div>
+          <div class="field">
+            <label>Kesim payı (mm)</label>
+            <input type="number" id="cutAllowance" min="0" step="0.01" value="2" />
+            <div class="muted">Sadece malzeme hesabında stok ölçülere eklenir.</div>
+          </div>
+        </div>
+
+        <div class="inline-4">
+          <div class="field">
+            <label>Tezgâh</label>
+            <select id="machineType">
+              <option value="3">3 Eksen</option>
+              <option value="4">4 Eksen</option>
+              <option value="5">5 Eksen</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Tezgâh dakika ücreti (₺/dk)</label>
+            <input type="number" id="ratePerMin" min="0" step="0.01" value="18" />
+          </div>
+          <div class="field">
+            <label>Kaldırma hızı (cm³/dk)</label>
+            <input type="number" id="removalRate" min="0.001" step="0.01" value="8" />
+          </div>
+          <div class="field">
+            <label>Karmaşıklık çarpanı</label>
+            <input type="number" id="complexity" min="0" step="0.01" value="1.15" />
+          </div>
+        </div>
+
+        <div class="inline-4">
+          <div class="field">
+            <label>Malzeme yoğunluğu (g/cm³)</label>
+            <input type="number" id="density" min="0" step="0.001" value="2.70" />
+          </div>
+          <div class="field">
+            <label>Malzeme birim fiyatı (₺/kg)</label>
+            <input type="number" id="materialPrice" min="0" step="0.01" value="220" />
+          </div>
+          <div class="field">
+            <label>Hurda geri dönüş (₺/kg)</label>
+            <input type="number" id="scrapPrice" min="0" step="0.01" value="0" />
+          </div>
+          <div class="field">
+            <label>Sarf oranı (%)</label>
+            <input type="number" id="toolPct" min="0" step="0.01" value="8" />
+          </div>
+        </div>
+
+        <div class="inline-4">
+          <div class="field">
+            <label>Fire/Zayiat zamanı (%)</label>
+            <input type="number" id="scrapPct" min="0" step="0.01" value="5" />
+          </div>
+          <div class="field">
+            <label>Kâr marjı (%)</label>
+            <input type="number" id="margin" min="0" step="0.01" value="25" />
+          </div>
+          <div class="field">
+            <label>Takım değişim süresi (dk/adet)</label>
+            <input type="number" id="toolChangeMinutes" min="0" step="0.01" value="0.6" />
+          </div>
+          <div class="field">
+            <label>Minimum tezgâh bedeli (₺)</label>
+            <input type="number" id="minMachineCost" min="0" step="0.01" value="1500" />
+          </div>
+        </div>
+
+        <div class="inline-3">
+          <div class="field">
+            <label>Minimum toplam süre (dk)</label>
+            <input type="number" id="minTotalMinutes" min="0" step="0.01" value="30" />
+          </div>
+          <div class="field">
+            <label>Bağlama sayısı (1..5)</label>
+            <input type="number" id="clampCount" min="1" max="5" step="1" value="2" />
+            <div id="clampSuggestion" class="muted"></div>
+          </div>
+          <div class="field">
+            <label>Bağlama başına kurulum (dk)</label>
+            <input type="number" id="setupPerClamp" min="0" step="0.01" value="12" />
+          </div>
+        </div>
+      </section>
+
+      <section class="card span-4">
+        <h2>Teklif Bilgileri</h2>
+        <div class="field">
+          <label>Firma adı</label>
+          <input type="text" id="companyName" placeholder="Örn: ABC Makina" />
+        </div>
+        <div class="field">
+          <label>Müşteri adı</label>
+          <input type="text" id="customerName" placeholder="Örn: XYZ Otomotiv" />
+        </div>
+        <div class="inline-2">
+          <div class="field">
+            <label>Teklif No</label>
+            <input type="text" id="quoteNo" />
+          </div>
+          <div class="field">
+            <label>Tarih</label>
+            <input type="date" id="quoteDate" />
+          </div>
+        </div>
+        <div class="inline-2">
+          <div class="field">
+            <label>Geçerlilik (gün)</label>
+            <input type="number" id="validityDays" min="1" step="1" value="7" />
+          </div>
+          <div class="field">
+            <label>Termin (gün)</label>
+            <input type="number" id="leadDays" min="1" step="1" value="10" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Ödeme vadesi</label>
+          <input type="text" id="paymentTerms" value="%50 peşin, %50 teslim" />
+        </div>
+        <div class="field">
+          <label>Notlar</label>
+          <textarea id="notes" placeholder="Özel şartlar, tolerans notları..."></textarea>
+        </div>
+      </section>
+
+      <section class="card span-12">
+        <h2>STEP Analizi (AI Destekli Yaklaşık)</h2>
+        <div class="muted">.step / .stp dosyanızı yükleyin. Sistem dosya metnindeki ipuçlarından delik, kılavuz ve kaba talaş için yaklaşık operasyon planı önerir.</div>
+        <div class="inline-3">
+          <div class="field">
+            <label>STEP dosyası</label>
+            <input type="file" id="stepFile" accept=".step,.stp,text/plain" />
+          </div>
+          <div class="field">
+            <label>AI katsayı (0.5 - 2.0)</label>
+            <input type="number" id="aiFactor" min="0.5" max="2" step="0.05" value="1" />
+            <div class="muted">Tahmini süreleri çarpanla kalibre edin.</div>
+          </div>
+          <div class="field">
+            <label>&nbsp;</label>
+            <button class="btn" id="applyAiBtn" type="button">AI Önerisini Operasyonlara Uygula</button>
+          </div>
+        </div>
+        <div id="stepResult" class="ai-box" style="display:none"></div>
+      </section>
+
+      <section class="card span-12">
+        <h2>Operasyonlar</h2>
+        <div class="muted">Operasyonları tek tek ekleyerek süre/cost etkisini görün. Parametre ile hesapla modunda alanlar otomatik değişir.</div>
+        <div class="actions no-print">
+          <button class="btn" id="addOperationBtn">Operasyon Ekle</button>
+        </div>
+        <div id="operationsContainer"></div>
+      </section>
+
+      <section class="card span-12" id="resultCard">
+        <h2>Teklif Özeti</h2>
+        <div id="minBadges"></div>
+        <table>
+          <thead>
+            <tr><th>Kalem</th><th class="num">Tutar</th><th class="num">Süre (dk)</th></tr>
+          </thead>
+          <tbody id="breakdownBody"></tbody>
+        </table>
+        <div class="totals">
+          <p><span>Birim Fiyat (₺/parça)</span><span id="unitPriceOut">-</span></p>
+          <p><span>Toplam Fiyat (₺)</span><span id="totalPriceOut">-</span></p>
+        </div>
+        <div id="materialDetails" class="muted" style="margin-top:8px"></div>
+
+        <div class="actions no-print">
+          <button class="btn primary" id="printBtn">Yazdır / PDF</button>
+          <button class="btn" id="csvBtn">CSV Dışa Aktar</button>
+          <button class="btn danger" id="resetBtn">Sıfırla</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'cnc-operation-quote-v1';
+    const operationTypes = ['Kaba Talaş', 'Finiş', 'Delik Delme', 'Kılavuz Çekme', 'Havşa/Rayba', 'Pah Kırma/Çapak Alma', '2. Bağlama', 'Ölçüm/Kalite'];
+
+    const defaultParamTemplates = {
+      'Delik Delme': { holeCount: 4, holeDia: 8, holeDepth: 20, difficulty: 'orta' },
+      'Kılavuz Çekme': { holeCount: 4, thread: 'M6', difficulty: 'orta' },
+      'Ölçüm/Kalite': { measureCount: 2, measureMinutes: 1.5 },
+      '2. Bağlama': { setupMinutes: 8 }
+    };
+
+    function q(id) { return document.getElementById(id); }
+    function toNum(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
+    function fmtNum(n, d = 2) { return new Intl.NumberFormat('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n); }
+    function fmtMoney(n) { return '₺ ' + fmtNum(n, 2); }
+    function todayISO() { return new Date().toISOString().slice(0, 10); }
+    function generateQuoteNo() {
+      const t = new Date();
+      const y = t.getFullYear();
+      const m = String(t.getMonth() + 1).padStart(2, '0');
+      const d = String(t.getDate()).padStart(2, '0');
+      const suffix = String(Math.floor(Math.random() * 900) + 100);
+      return `${y}${m}${d}-${suffix}`;
+    }
+
+    function clampSuggestion(machineType) {
+      if (machineType === '5') return 'Öneri: 5 eksende bağlama sayısı genelde 1.';
+      if (machineType === '4') return 'Öneri: 4 eksende bağlama sayısı genelde 1-2.';
+      return 'Öneri: 3 eksende bağlama sayısı genelde 2.';
+    }
+
+
+    function countMatches(text, pattern) {
+      const m = text.match(pattern);
+      return m ? m.length : 0;
+    }
+
+    function analyzeStepContent(stepText) {
+      const text = String(stepText || '').toUpperCase();
+      const aiFactor = Math.max(0.5, Math.min(2, toNum(q('aiFactor').value || 1)));
+      const v = getInputState();
+      const removedCm3 = Math.max(0, ((toNum(v.stockL) * toNum(v.stockW) * toNum(v.stockH)) - (toNum(v.partL) * toNum(v.partW) * toNum(v.partH))) / 1000);
+
+      const explicitHoles = countMatches(text, /\b(HOLE|DRILL|BORE)\b/g);
+      const cylSignals = countMatches(text, /\bCYLINDRICAL_SURFACE\b/g);
+      const holeCount = Math.max(0, explicitHoles + Math.round(cylSignals * 0.12));
+
+      const threadKeywords = countMatches(text, /\b(THREAD|TAPPED|TAP)\b/g);
+      const metricThreadHints = countMatches(text, /\bM(3|4|5|6|8|10|12)\b/g);
+      const threadCount = Math.max(0, threadKeywords + metricThreadHints);
+
+      const pocketSignals = countMatches(text, /\b(POCKET|SLOT|FACE_MILL|MILLING|ROUGH)\b/g);
+      const roughMinutes = Math.max(2, ((removedCm3 / Math.max(0.001, toNum(v.removalRate))) * Math.max(0, toNum(v.complexity)) * 0.35) + pocketSignals * 0.7) * aiFactor;
+
+      const suggestedOps = [];
+      suggestedOps.push({ id: crypto.randomUUID(), type: 'Kaba Talaş', mode: 'Manuel dk', manualMinutes: Number(roughMinutes.toFixed(2)), toolChanges: Math.max(1, Math.round(roughMinutes / 10)), factor: 1, params: {} });
+
+      if (holeCount > 0) {
+        suggestedOps.push({ id: crypto.randomUUID(), type: 'Delik Delme', mode: 'Parametre ile hesapla', manualMinutes: 0, toolChanges: Math.max(1, Math.round(holeCount / 8)), factor: 1, params: { holeCount, holeDia: 8, holeDepth: Math.max(8, toNum(v.partH) * 0.6), difficulty: 'orta' } });
+      }
+
+      if (threadCount > 0) {
+        suggestedOps.push({ id: crypto.randomUUID(), type: 'Kılavuz Çekme', mode: 'Parametre ile hesapla', manualMinutes: 0, toolChanges: Math.max(1, Math.round(threadCount / 10)), factor: 1, params: { holeCount: threadCount, thread: 'M6', difficulty: 'orta' } });
+      }
+
+      const confidenceRaw = Math.min(95, 45 + explicitHoles * 2 + threadKeywords * 3 + pocketSignals);
+      return { holeCount, threadCount, pocketSignals, roughMinutes, aiFactor, confidence: confidenceRaw, suggestedOps, note: 'Bu analiz STEP metnindeki anahtar kelimelerden yaklaşık çıkarım yapar. Nihai fiyat öncesi üretim mühendisi kontrolü önerilir.' };
+    }
+
+    function renderStepAnalysis() {
+      const box = q('stepResult');
+      const a = state.stepAnalysis;
+      if (!a) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      box.style.display = 'block';
+      box.innerHTML = `
+        <p class="ai-title">AI Tahmin Özeti ${state.stepFileName ? '(' + state.stepFileName + ')' : ''}</p>
+        <ul class="ai-list">
+          <li>Tahmini delik adedi: <strong>${a.holeCount}</strong></li>
+          <li>Tahmini kılavuz adedi: <strong>${a.threadCount}</strong></li>
+          <li>Geometri sinyali (kaba talaş): <strong>${a.pocketSignals}</strong></li>
+          <li>Önerilen kaba talaş süresi: <strong>${fmtNum(a.roughMinutes, 2)} dk</strong></li>
+          <li>Tahmin güven skoru: <strong>%${fmtNum(a.confidence, 0)}</strong></li>
+        </ul>
+        <div class="muted" style="margin-top:8px">${a.note}</div>
+      `;
+    }
+
+    function createOperationData() {
+      return {
+        id: crypto.randomUUID(),
+        type: 'Kaba Talaş',
+        mode: 'Manuel dk',
+        manualMinutes: 10,
+        toolChanges: 0,
+        factor: 1,
+        params: {}
+      };
+    }
+
+    function paramTime(op) {
+      const difficultyMult = { kolay: 0.9, orta: 1, zor: 1.25 };
+      const threadBase = { M3: 0.4, M4: 0.48, M5: 0.55, M6: 0.62, M8: 0.78, M10: 0.95, M12: 1.15 };
+      const p = op.params || {};
+      if (op.type === 'Delik Delme') {
+        const count = Math.max(0, toNum(p.holeCount));
+        const dia = Math.max(0, toNum(p.holeDia));
+        const depth = Math.max(0, toNum(p.holeDepth));
+        const basePerHole = 0.35;
+        const depthFactor = depth * 0.012;
+        const diaFactor = dia * 0.02;
+        const diff = difficultyMult[p.difficulty] || 1;
+        return count * (basePerHole + depthFactor + diaFactor) * diff;
+      }
+      if (op.type === 'Kılavuz Çekme') {
+        const count = Math.max(0, toNum(p.holeCount));
+        const perHole = threadBase[p.thread] || 0.62;
+        const diff = difficultyMult[p.difficulty] || 1;
+        return count * perHole * diff;
+      }
+      if (op.type === 'Ölçüm/Kalite') {
+        return Math.max(0, toNum(p.measureCount)) * Math.max(0, toNum(p.measureMinutes));
+      }
+      if (op.type === '2. Bağlama') {
+        return Math.max(0, toNum(p.setupMinutes));
+      }
+      return 0;
+    }
+
+    function operationMinutes(op) {
+      const base = op.mode === 'Manuel dk' ? Math.max(0, toNum(op.manualMinutes)) : paramTime(op);
+      return base * Math.max(0, toNum(op.factor || 1));
+    }
+
+    function getInputState() {
+      const inputs = ['partL','partW','partH','qty','stockL','stockW','stockH','cutAllowance','machineType','ratePerMin','removalRate','complexity','density','materialPrice','scrapPrice','toolPct','scrapPct','margin','toolChangeMinutes','minMachineCost','minTotalMinutes','clampCount','setupPerClamp','companyName','customerName','quoteNo','quoteDate','validityDays','leadDays','paymentTerms','notes','aiFactor'];
+      const obj = {};
+      for (const id of inputs) obj[id] = q(id).value;
+      obj.operations = state.operations;
+      obj.stepAnalysis = state.stepAnalysis;
+      obj.stepFileName = state.stepFileName;
+      return obj;
+    }
+
+    function applyState(data) {
+      if (!data) return;
+      for (const [k,v] of Object.entries(data)) {
+        if (k === 'operations' || k === 'stepAnalysis' || k === 'stepFileName') continue;
+        const el = q(k);
+        if (el && v !== undefined && v !== null) el.value = v;
+      }
+      if (Array.isArray(data.operations)) state.operations = data.operations;
+      if (data.stepAnalysis) state.stepAnalysis = data.stepAnalysis;
+      if (data.stepFileName) state.stepFileName = data.stepFileName;
+    }
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(getInputState()));
+    }
+
+    function loadLocal() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      try { applyState(JSON.parse(raw)); } catch (_) {}
+    }
+
+    function validate(values) {
+      const errs = [];
+      const mustPositive = ['partL','partW','partH','qty','stockL','stockW','stockH','ratePerMin','removalRate','density','materialPrice'];
+      for (const key of mustPositive) {
+        if (toNum(values[key]) <= 0) errs.push(`${key} alanı 0'dan büyük olmalıdır.`);
+      }
+      const nonNegative = ['cutAllowance','scrapPrice','toolPct','scrapPct','margin','toolChangeMinutes','minMachineCost','minTotalMinutes','setupPerClamp'];
+      for (const key of nonNegative) {
+        if (toNum(values[key]) < 0) errs.push(`${key} negatif olamaz.`);
+      }
+      if (toNum(values.clampCount) < 1 || toNum(values.clampCount) > 5) errs.push('Bağlama sayısı 1 ile 5 arasında olmalıdır.');
+      return errs;
+    }
+
+    function renderOperations() {
+      const c = q('operationsContainer');
+      c.innerHTML = '';
+      state.operations.forEach((op) => {
+        const row = document.createElement('div');
+        row.className = 'op-row';
+        row.dataset.id = op.id;
+
+        const header = document.createElement('div');
+        header.className = 'op-header';
+        header.innerHTML = `<strong>Operasyon</strong><button class="btn danger" data-del="${op.id}">Sil</button>`;
+        row.appendChild(header);
+
+        const block = document.createElement('div');
+        block.className = 'inline-4';
+        block.innerHTML = `
+          <div class="field"><label>Operasyon türü</label><select data-k="type">${operationTypes.map(t => `<option ${op.type===t?'selected':''}>${t}</option>`).join('')}</select></div>
+          <div class="field"><label>Süre modu</label><select data-k="mode"><option ${op.mode==='Manuel dk'?'selected':''}>Manuel dk</option><option ${op.mode==='Parametre ile hesapla'?'selected':''}>Parametre ile hesapla</option></select></div>
+          <div class="field"><label>Takım değişimi (adet)</label><input data-k="toolChanges" type="number" min="0" step="1" value="${toNum(op.toolChanges)}"></div>
+          <div class="field"><label>Operasyon çarpanı</label><input data-k="factor" type="number" min="0" step="0.01" value="${toNum(op.factor||1)}"></div>
+        `;
+        row.appendChild(block);
+
+        const dynamic = document.createElement('div');
+        dynamic.className = 'inline-4';
+        if (op.mode === 'Manuel dk') {
+          dynamic.innerHTML = `<div class="field"><label>Süre (dk)</label><input data-k="manualMinutes" type="number" min="0" step="0.01" value="${toNum(op.manualMinutes)}"></div>`;
+        } else {
+          if (op.type === 'Delik Delme') {
+            op.params = { ...defaultParamTemplates['Delik Delme'], ...op.params };
+            dynamic.innerHTML = `
+              <div class="field"><label>Delik sayısı</label><input data-p="holeCount" type="number" min="0" step="1" value="${toNum(op.params.holeCount)}"></div>
+              <div class="field"><label>Delik çapı (mm)</label><input data-p="holeDia" type="number" min="0" step="0.01" value="${toNum(op.params.holeDia)}"></div>
+              <div class="field"><label>Delik derinliği (mm)</label><input data-p="holeDepth" type="number" min="0" step="0.01" value="${toNum(op.params.holeDepth)}"></div>
+              <div class="field"><label>Malzeme zorluğu</label><select data-p="difficulty"><option ${op.params.difficulty==='kolay'?'selected':''} value="kolay">kolay</option><option ${op.params.difficulty==='orta'?'selected':''} value="orta">orta</option><option ${op.params.difficulty==='zor'?'selected':''} value="zor">zor</option></select></div>
+            `;
+          } else if (op.type === 'Kılavuz Çekme') {
+            op.params = { ...defaultParamTemplates['Kılavuz Çekme'], ...op.params };
+            dynamic.innerHTML = `
+              <div class="field"><label>Delik sayısı</label><input data-p="holeCount" type="number" min="0" step="1" value="${toNum(op.params.holeCount)}"></div>
+              <div class="field"><label>Diş ölçüsü</label><select data-p="thread">${['M3','M4','M5','M6','M8','M10','M12'].map(t=>`<option ${op.params.thread===t?'selected':''}>${t}</option>`).join('')}</select></div>
+              <div class="field"><label>Malzeme zorluğu</label><select data-p="difficulty"><option ${op.params.difficulty==='kolay'?'selected':''} value="kolay">kolay</option><option ${op.params.difficulty==='orta'?'selected':''} value="orta">orta</option><option ${op.params.difficulty==='zor'?'selected':''} value="zor">zor</option></select></div>
+            `;
+          } else if (op.type === 'Ölçüm/Kalite') {
+            op.params = { ...defaultParamTemplates['Ölçüm/Kalite'], ...op.params };
+            dynamic.innerHTML = `
+              <div class="field"><label>Ölçüm adedi</label><input data-p="measureCount" type="number" min="0" step="1" value="${toNum(op.params.measureCount)}"></div>
+              <div class="field"><label>Ölçüm başı dk</label><input data-p="measureMinutes" type="number" min="0" step="0.01" value="${toNum(op.params.measureMinutes)}"></div>
+            `;
+          } else if (op.type === '2. Bağlama') {
+            op.params = { ...defaultParamTemplates['2. Bağlama'], ...op.params };
+            dynamic.innerHTML = `<div class="field"><label>Ek setup süresi (dk)</label><input data-p="setupMinutes" type="number" min="0" step="0.01" value="${toNum(op.params.setupMinutes)}"></div>`;
+          } else {
+            dynamic.innerHTML = '<div class="muted">Bu operasyon türü için manuel dk kullanabilir veya operasyon çarpanı ile etkileyebilirsiniz.</div>';
+          }
+        }
+        row.appendChild(dynamic);
+
+        const prevMinutes = operationMinutes(op);
+        const preview = document.createElement('div');
+        preview.className = 'op-preview';
+        preview.textContent = `Hesaplanan operasyon süresi: ${fmtNum(prevMinutes,2)} dk`;
+        row.appendChild(preview);
+
+        c.appendChild(row);
+      });
+    }
+
+    function bindOperationEvents() {
+      q('operationsContainer').addEventListener('input', (e) => {
+        const row = e.target.closest('.op-row');
+        if (!row) return;
+        const op = state.operations.find(x => x.id === row.dataset.id);
+        if (!op) return;
+        const k = e.target.dataset.k;
+        const p = e.target.dataset.p;
+        if (k) op[k] = e.target.value;
+        if (p) {
+          op.params = op.params || {};
+          op.params[p] = e.target.value;
+        }
+        calcAndRender();
+      });
+
+      q('operationsContainer').addEventListener('change', (e) => {
+        const row = e.target.closest('.op-row');
+        if (!row) return;
+        const op = state.operations.find(x => x.id === row.dataset.id);
+        if (!op) return;
+        const k = e.target.dataset.k;
+        if (k === 'type' || k === 'mode') {
+          op[k] = e.target.value;
+          renderOperations();
+        }
+        calcAndRender();
+      });
+
+      q('operationsContainer').addEventListener('click', (e) => {
+        const del = e.target.dataset.del;
+        if (!del) return;
+        state.operations = state.operations.filter(o => o.id !== del);
+        renderOperations();
+        calcAndRender();
+      });
+    }
+
+    function calc() {
+      const v = getInputState();
+      const errs = validate(v);
+
+      const partVolMm3 = toNum(v.partL) * toNum(v.partW) * toNum(v.partH);
+      const stockVolMm3Raw = toNum(v.stockL) * toNum(v.stockW) * toNum(v.stockH);
+      if (stockVolMm3Raw < partVolMm3) errs.push('Stok hacmi parça hacminden küçük olamaz. Bu parça işlenemez.');
+
+      const stockLAdj = toNum(v.stockL) + toNum(v.cutAllowance);
+      const stockWAdj = toNum(v.stockW) + toNum(v.cutAllowance);
+      const stockHAdj = toNum(v.stockH) + toNum(v.cutAllowance);
+      const stockVolAdjMm3 = stockLAdj * stockWAdj * stockHAdj;
+      if (stockVolAdjMm3 < partVolMm3) errs.push('Kesim payı dahil stok hacmi parça hacminden küçük olamaz.');
+
+      const removedMm3 = Math.max(0, stockVolMm3Raw - partVolMm3);
+      const removedCm3 = removedMm3 / 1000;
+      const baseMachiningTime = (removedCm3 / Math.max(0.001, toNum(v.removalRate))) * Math.max(0, toNum(v.complexity));
+
+      const opTimes = state.operations.map(operationMinutes);
+      const operationsTime = opTimes.reduce((a,b)=>a+b,0);
+      const setupBase = Math.max(1, Math.min(5, Math.round(toNum(v.clampCount)))) * Math.max(0, toNum(v.setupPerClamp));
+      const setupOpsExtra = state.operations
+        .filter(o => o.type === '2. Bağlama')
+        .reduce((s,o) => s + (o.mode === 'Manuel dk' ? Math.max(0,toNum(o.manualMinutes))*Math.max(0,toNum(o.factor||1)) : Math.max(0,toNum((o.params||{}).setupMinutes))*Math.max(0,toNum(o.factor||1))), 0);
+      const setupTime = setupBase + setupOpsExtra;
+
+      const processTime = baseMachiningTime + operationsTime;
+      const scrapTime = processTime * (Math.max(0, toNum(v.scrapPct)) / 100);
+      const totalToolChanges = state.operations.reduce((s,o)=>s + Math.max(0,toNum(o.toolChanges)), 0);
+      const toolChangeTime = totalToolChanges * Math.max(0, toNum(v.toolChangeMinutes));
+      let totalTime = processTime + setupTime + scrapTime + toolChangeTime;
+
+      const minApplied = { time: false, machine: false };
+      if (totalTime < toNum(v.minTotalMinutes)) { totalTime = toNum(v.minTotalMinutes); minApplied.time = true; }
+
+      let machineCost = totalTime * Math.max(0, toNum(v.ratePerMin));
+      if (machineCost < toNum(v.minMachineCost)) { machineCost = toNum(v.minMachineCost); minApplied.machine = true; }
+
+      const densityKgPerCm3 = Math.max(0, toNum(v.density)) / 1000;
+      const stockKg = (stockVolAdjMm3 / 1000) * densityKgPerCm3;
+      const partKg = (partVolMm3 / 1000) * densityKgPerCm3;
+      const removedKg = Math.max(0, stockKg - partKg);
+      const materialGross = stockKg * Math.max(0, toNum(v.materialPrice));
+      const scrapRevenue = removedKg * Math.max(0, toNum(v.scrapPrice));
+      const materialNet = Math.max(0, materialGross - scrapRevenue);
+
+      const consumables = machineCost * (Math.max(0, toNum(v.toolPct)) / 100);
+      const qty = Math.max(1, Math.round(toNum(v.qty)));
+      const subtotal = machineCost + materialNet + consumables;
+      const pricePerPart = (subtotal / qty) * (1 + Math.max(0, toNum(v.margin)) / 100);
+      const totalPrice = pricePerPart * qty;
+
+      return {
+        errs,
+        minApplied,
+        baseMachiningTime, operationsTime, setupTime, setupBase, setupOpsExtra,
+        processTime, scrapTime, toolChangeTime, totalTime,
+        machineCost, stockKg, removedKg, materialGross, scrapRevenue, materialNet,
+        consumables, subtotal, pricePerPart, totalPrice,
+        opTimes
+      };
+    }
+
+    function renderResults(r) {
+      q('errorBox').style.display = r.errs.length ? 'block' : 'none';
+      q('errorBox').textContent = r.errs.join('\n');
+      const disable = r.errs.length > 0;
+
+      const badges = [];
+      if (r.minApplied.time) badges.push('<span class="badge">Minimum süre uygulandı: minimum toplam süre şartı.</span>');
+      if (r.minApplied.machine) badges.push('<span class="badge">Minimum tezgâh bedeli uygulandı.</span>');
+      q('minBadges').innerHTML = badges.join(' ');
+
+      const breakdown = [
+        ['Tezgâh', r.machineCost, r.totalTime],
+        ['Setup', 0, r.setupTime],
+        ['Operasyonlar', 0, r.operationsTime],
+        ['Malzeme (Net)', r.materialNet, 0],
+        ['Sarf', r.consumables, 0],
+        ['Kâr', r.totalPrice - (r.machineCost + r.materialNet + r.consumables), 0]
+      ];
+
+      q('breakdownBody').innerHTML = breakdown.map(([k,m,t]) =>
+        `<tr><td>${k}</td><td class="num">${fmtMoney(m)}</td><td class="num">${fmtNum(t,2)}</td></tr>`).join('');
+
+      q('materialDetails').textContent = `Stok kg/parça: ${fmtNum(r.stockKg,3)} | Talaş kg/parça: ${fmtNum(r.removedKg,3)} | Malzeme brüt: ${fmtMoney(r.materialGross)} | Hurda geliri: ${fmtMoney(r.scrapRevenue)} | Malzeme net: ${fmtMoney(r.materialNet)} | Takım değişim zamanı: ${fmtNum(r.toolChangeTime,2)} dk`;
+
+      q('unitPriceOut').textContent = disable ? '-' : fmtMoney(r.pricePerPart);
+      q('totalPriceOut').textContent = disable ? '-' : fmtMoney(r.totalPrice);
+    }
+
+    function calcAndRender() {
+      const r = calc();
+      renderResults(r);
+      renderOperations();
+      saveLocal();
+    }
+
+    function csvEscape(v) {
+      const s = String(v ?? '');
+      if (s.includes(';') || s.includes('"') || s.includes('\n')) return `"${s.replaceAll('"', '""')}"`;
+      return s;
+    }
+
+    function exportCSV() {
+      const r = calc();
+      const s = getInputState();
+      const rows = [];
+      rows.push(['Bölüm','Alan','Değer']);
+      ['companyName','customerName','quoteNo','quoteDate','validityDays','leadDays','paymentTerms','notes','aiFactor'].forEach(k => rows.push(['Teklif',k,s[k]]));
+      ['partL','partW','partH','qty','stockL','stockW','stockH','cutAllowance','machineType','ratePerMin','removalRate','complexity','density','materialPrice','scrapPrice','toolPct','scrapPct','margin','toolChangeMinutes','minMachineCost','minTotalMinutes','clampCount','setupPerClamp','aiFactor'].forEach(k => rows.push(['Girdi',k,s[k]]));
+      rows.push(['Sonuç','Birim Fiyat',r.pricePerPart]);
+      rows.push(['Sonuç','Toplam Fiyat',r.totalPrice]);
+      rows.push(['Sonuç','Toplam Süre',r.totalTime]);
+      if (state.stepAnalysis) {
+        rows.push(['AI STEP','Tahmini Delik',state.stepAnalysis.holeCount]);
+        rows.push(['AI STEP','Tahmini Kılavuz',state.stepAnalysis.threadCount]);
+        rows.push(['AI STEP','Kaba Talaş dk',state.stepAnalysis.roughMinutes]);
+        rows.push(['AI STEP','Güven Skoru',state.stepAnalysis.confidence]);
+      }
+      rows.push([]);
+      rows.push(['Operasyonlar','Tip','Mod','Dakika','Takım Değişim','Çarpan']);
+      state.operations.forEach((op, i) => rows.push([`Op-${i+1}`,op.type,op.mode,operationMinutes(op),op.toolChanges,op.factor]));
+
+      const csv = rows.map(rw => rw.map(csvEscape).join(';')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${q('quoteNo').value || 'teklif'}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function setDefaultsIfEmpty() {
+      if (!q('quoteNo').value) q('quoteNo').value = generateQuoteNo();
+      if (!q('quoteDate').value) q('quoteDate').value = todayISO();
+    }
+
+    const state = { operations: [], stepAnalysis: null, stepFileName: '' };
+
+    function init() {
+      loadLocal();
+      setDefaultsIfEmpty();
+      if (!state.operations.length) state.operations = [createOperationData()];
+      q('clampSuggestion').textContent = clampSuggestion(q('machineType').value);
+      renderOperations();
+      bindOperationEvents();
+
+      document.querySelectorAll('input, select, textarea').forEach(el => {
+        el.addEventListener('input', () => {
+          if (el.id === 'machineType') q('clampSuggestion').textContent = clampSuggestion(el.value);
+          calcAndRender();
+        });
+        el.addEventListener('change', () => {
+          if (el.id === 'machineType') q('clampSuggestion').textContent = clampSuggestion(el.value);
+          calcAndRender();
+        });
+      });
+
+      q('addOperationBtn').addEventListener('click', () => {
+        state.operations.push(createOperationData());
+        renderOperations();
+        calcAndRender();
+      });
+
+      q('stepFile').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        state.stepFileName = file.name;
+        const text = await file.text();
+        state.stepAnalysis = analyzeStepContent(text);
+        renderStepAnalysis();
+        saveLocal();
+      });
+
+      q('applyAiBtn').addEventListener('click', () => {
+        if (!state.stepAnalysis) return;
+        state.operations = state.stepAnalysis.suggestedOps.map(op => ({ ...op, id: crypto.randomUUID() }));
+        renderOperations();
+        calcAndRender();
+      });
+
+      q('printBtn').addEventListener('click', () => window.print());
+      q('csvBtn').addEventListener('click', exportCSV);
+      q('resetBtn').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state.stepAnalysis = null;
+        state.stepFileName = '';
+        location.reload();
+      });
+
+      renderStepAnalysis();
+      calcAndRender();
+    }
+
+    init();
+  </script>
+
+  <!--
+  Test Senaryoları (Sanity Check)
+  1) Standart Alüminyum:
+     Parça 100x70x30, Stok 105x75x35, adet 10, 3 eksen, rate 18, removal 8, complexity 1.15
+     Beklenti: Hata yok, birim fiyat > 0, toplam fiyat = birim * adet.
+
+  2) Minimum Süre Tetikleme:
+     Çok küçük parça/stok farkı, min toplam süre 30 dk
+     Beklenti: "Minimum süre uygulandı" rozeti görünür.
+
+  3) Minimum Tezgâh Bedeli Tetikleme:
+     Rate düşük, süre düşük, min tezgâh bedeli 1500
+     Beklenti: "Minimum tezgâh bedeli" rozeti görünür.
+
+  4) Stok Hacmi Hatası:
+     Parça ölçüleri stoktan büyük olacak şekilde gir.
+     Beklenti: "Stok hacmi... küçük olamaz" hatası ve fiyat alanı '-' olur.
+
+  5) Operasyon Parametre Hesabı:
+     Delik Delme parametreli (10 delik, çap 10, derinlik 20, orta), takım değişimi 4
+     Beklenti: Operasyon süresi > 0; takım değişim süresi = 4 * dk/adet olarak toplama eklenir.
+
+  6) STEP AI Tahmin:
+     İçinde HOLE/THREAD geçen örnek .step dosyası yükle
+     Beklenti: Tahmini delik-kılavuz adetleri ve AI önerisi görünür; "AI Önerisini Operasyonlara Uygula" ile operasyonlar dolmalıdır.
+  -->
+</body>
+</html>
